@@ -53,14 +53,14 @@ ${candidates}`;
 
 const segA = `生成今日《AI 资讯日报》的【前半部分】JSON，键为 hot / models / oss：
 - hot：3 条头条
-- models：10~12 条（模型 & 产品）
-- oss：9~10 条（框架 · 开源 · MCP · Skills）
+- models：11~12 条（模型 & 产品）
+- oss：10~11 条（框架 · 开源 · MCP · Skills）
 **条数必须写满上限，不足视为未完成。**
 
 ${common}`;
 
 const segB = `接续今日《AI 资讯日报》的【中段】JSON，键为 papers / new：
-- papers：6~8 条（技术方向 & 论文）
+- papers：7~8 条（技术方向 & 论文）
 - new：3~4 条（新品速递 / Show HN）
 **条数必须写满上限，不足视为未完成。**
 
@@ -252,7 +252,8 @@ const SECTIONS = [
   md = md.replace(/\*生成时间 .*?\*/, `*生成时间 ${genTime} · 来源数 ${srcSet.size}（${[...srcSet].join('、')}）*`);
 
   if (md.includes('\uFFFD')) { console.error('generate: mojibake detected'); process.exit(1); }
-  if (total < 40) { console.error(`generate: too few items (${total}) — target 44~48, retry`); process.exit(1); }
+  // 门槛按"去重后"计：分段下限合计 46，跨分区去重通常再掉 3~6 条
+  if (total < 38) { console.error(`generate: too few items (${total}) — target 44~48, retry`); process.exit(1); }
 
   if (process.argv.includes('--dry')) { console.log(md.slice(0, 2500)); console.error(`[dry] ${total} items, ${md.length} chars`); return; }
   const outFile = path.join(ROOT, `${today}.md`);

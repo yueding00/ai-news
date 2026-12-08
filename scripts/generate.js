@@ -45,6 +45,7 @@ JSON 中每个条目对象格式：{"title":"标题","desc":"3~4 句描述","sou
 示例（合格）：{"title":"OpenAI 发布 Decisions API","desc":"OpenAI 基于 GPT-6 Luna 推出 Decisions API，用于分类、路由、评分等有界答案问题。官方称速度最高比 Responses API 快 10 倍，定位低延迟、低成本的小决策场景。该接口可嵌入 Agent 工作流和产品后端，替代部分重推理调用。（⭐项目可用）","source":"OpenAI 官方博客","url":"https://openai.com/index/decisions-api"}
 
 对「发品·商品分类·AI 产品开发」可直接落地的条目，在 desc 末尾加「（⭐项目可用）」。
+GitHub 仓库 / Skills / MCP 类条目：desc 必须写清 ①★ 数或安装量 ②语言或最近更新日期（活跃度）③它解决什么问题、谁适合用；只报仓库名不写这三点 = 不合格。
 🚫 不收以下类别：CEO 换任/人事八卦、纯文娱/电商/饮食新闻、非自动驾驶的车企动态；宁少勿水。
 跨分区不得重复：同一事件只在最合适的一个分区出现一次。
 
@@ -54,7 +55,7 @@ ${candidates}`;
 const segA = `生成今日《AI 资讯日报》的【前半部分】JSON，键为 hot / models / oss：
 - hot：3 条头条
 - models：11~12 条（模型 & 产品）
-- oss：10~11 条（框架 · 开源 · MCP · Skills）
+- oss：10~11 条（框架 · 开源 · MCP · Skills），板块构成必须满足：热门 Skills ≥2 条（带 installs 安装量）、热门 MCP server ≥3 条（带 ★ 数与用途）、GitHub 新星/开发者工具 ≥2 条；候选清单里有「skills.sh 榜」「GitHub 热门 MCP」「GitHub 热门 Skills」三个专类源，务必从中取；三者不足才用其他 GitHub 条目补
 **条数必须写满上限，不足视为未完成。**
 
 ${common}`;
@@ -255,7 +256,13 @@ const SECTIONS = [
   // 门槛按"去重后"计：分段下限合计 46，跨分区去重通常再掉 3~6 条
   if (total < 38) { console.error(`generate: too few items (${total}) — target 44~48, retry`); process.exit(1); }
 
-  if (process.argv.includes('--dry')) { console.log(md.slice(0, 2500)); console.error(`[dry] ${total} items, ${md.length} chars`); return; }
+  if (process.argv.includes('--dry')) {
+    console.log(md.slice(0, 2500));
+    for (const [key] of SECTIONS) console.error(`[dry] ${key}: ${(data[key] || []).length}`);
+    console.error('[dry] oss: ' + (data.oss || []).map(it => it.title).join(' | '));
+    console.error(`[dry] ${total} items, ${md.length} chars`);
+    return;
+  }
   const outFile = path.join(ROOT, `${today}.md`);
   fs.writeFileSync(outFile, md, 'utf8');
   console.log(`generate: wrote ${outFile} (${total} items, ${srcSet.size} sources, ${md.length} chars)`);

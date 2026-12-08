@@ -20,16 +20,24 @@ const OUT_DIR = path.join(ROOT, 'tmp');
 const OUT_FILE = path.join(OUT_DIR, `candidates-${localToday}.txt`);
 
 // ---------- 基础抓取 ----------
+// 可选 GitHub token：env GITHUB_TOKEN 或 %USERPROFILE%\.ai-news\github-token.txt（不打印）
+let GH_TOKEN = process.env.GITHUB_TOKEN || '';
+if (!GH_TOKEN) {
+  try {
+    const tf = path.join(process.env.USERPROFILE || '', '.ai-news', 'github-token.txt');
+    if (fs.existsSync(tf)) GH_TOKEN = fs.readFileSync(tf, 'utf8').trim();
+  } catch (e) { /* ignore */ }
+}
+
 async function fetchText(url, { timeout = 15000, retries = 1 } = {}) {
   let lastErr;
   for (let i = 0; i <= retries; i++) {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), timeout);
     try {
-      const r = await fetch(url, {
-        signal: ctl.signal,
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 'Accept': '*/*' },
-      });
+      const headers = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 'Accept': '*/*' };
+      if (GH_TOKEN && url.startsWith('https://api.github.com/')) headers.Authorization = 'Bearer ' + GH_TOKEN;
+      const r = await fetch(url, { signal: ctl.signal, headers });
       clearTimeout(t);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return await r.text();
@@ -95,7 +103,8 @@ function parseGH(json) {
     const j = JSON.parse(json);
     return (j.items || []).map(r => ({
       title: clean(r.full_name), link: r.html_url, pub: r.created_at,
-      desc: `${r.stargazers_count}★ · ${clean(r.description)}`,
+      // 2026-12-08: 富化条目信息（借鉴 awesome-* 目录的字段）：★数、语言、最近活跃日期
+      desc: `${r.stargazers_count}★ · ${r.language || 'n/a'} · 更新 ${(r.pushed_at || '').slice(0, 10)} · ${clean(r.description)}`,
     }));
   } catch { return []; }
 }
@@ -126,6 +135,10 @@ function parseAnthropic(html) {
 const createdFrom = new Date(localNow.getTime() - 3 * DAY_MS).toISOString().slice(0, 10);
 // 年度高星榜窗口：近 365 天创建（覆盖「慢热型超级热门仓」，如 REA 半年涨到 10 万★但从未上新闻流）
 const yearAgo = new Date(localNow.getTime() - 365 * DAY_MS).toISOString().slice(0, 10);
+// 热门 MCP / Skills 专类窗口（2026-12-08 加，借鉴 awesome-mcp-servers/awesome-claude-skills 的分类思路；
+// topic:mcp 会被 n8n/dify 等大框架污染，用 topic:mcp-server 专类标签）
+const mcpFrom = new Date(localNow.getTime() - 30 * DAY_MS).toISOString().slice(0, 10);
+const skillsFrom = new Date(localNow.getTime() - 90 * DAY_MS).toISOString().slice(0, 10);
 
 // ---------- 信源表 ----------
 const SOURCES = [
@@ -145,6 +158,8 @@ const SOURCES = [
   { name: 'skills.sh 榜', url: 'https://skills.sh', parse: parseSkills },
   { name: 'GitHub 新星', url: `https://api.github.com/search/repositories?q=created:%3E${createdFrom}&sort=stars&order=desc&per_page=8`, parse: parseGH },
   { name: 'GitHub 年度高星', url: `https://api.github.com/search/repositories?q=created:%3E${yearAgo}+stars:%3E20000&sort=stars&order=desc&per_page=15`, parse: parseGH, noDateFilter: true },
+  { name: 'GitHub 热门 MCP', url: `https://api.github.com/search/repositories?q=topic:mcp-server+created:%3E${mcpFrom}&sort=stars&order=desc&per_page=10`, parse: parseGH, noDateFilter: true },
+  { name: 'GitHub 热门 Skills', url: `https://api.github.com/search/repositories?q=topic:claude-skills+created:%3E${skillsFrom}&sort=stars&order=desc&per_page=8`, parse: parseGH, noDateFilter: true },
   { name: 'GitHub org:openai', url: 'https://api.github.com/search/repositories?q=org:openai&sort=updated&order=desc&per_page=8', parse: parseGH },
 ];
 
@@ -178,7 +193,7 @@ async function run() {
       lines.push(`## ${name}（${kept.length} 条${dropped ? `，已滤旧 ${dropped}` : ''}）`);
       for (const it of kept) {
         const when = it.d ? `${pad(it.d.getMonth() + 1)}-${pad(it.d.getDate())} ${pad(it.d.getHours())}:${pad(it.d.getMinutes())}` : '--';
-        lines.push(`- ${when} | ${clean(it.title).slice(0, 90)} | ${it.link}${it.desc ? ' | ' + clean(it.desc).slice(0, 110) : ''}`);
+        lines.push(`- ${when} | ${clean(it.title).slice(0, 90)} | ${it.link}${it.desc ? ' | ' + clean(it.desc).slice(0, 150) : ''}`);
       }
       lines.push('');
     } else {

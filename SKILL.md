@@ -51,10 +51,11 @@ Windows 定时任务通过 run.cmd 分**两次** `claude -p` 调用本技能，�
    - **GitHub 新星项目**（GitHub Search API，webReader `raw=true`）：`https://api.github.com/search/repositories?q=created:%3E{今天3天前}&sort=stars&order=desc&per_page=8`
      挑 4~7 个记 stars：**AI/LLM/agent/推理基础设施/Skills/MCP 相关优先；非 AI 的高星新项目（开发者工具/框架/效率/DIY 等）同样收录 2~3 个**（2026-09-08 用户要求：GitHub 板块不限 AI 与否）。⚠️ JSON 每项含大量冗余字段（约 5~6KB/条），**per_page=8、maxChars=35000 封顶，别加大**；看 full_name / description / stargazers_count / language / topics 字段即可
    - **GitHub 年度高星榜**（2026-10-12 加，脚本已内置）：`created:>{近 365 天} stars:>20000 sort:stars per_page=15`——覆盖「慢热型超级热门仓」：创建数月、靠生态口碑涨到数万星但从未进入新闻流（如 REA 半年 10.8 万★，HN 零热帖，此前所有通道都漏）。榜单每天出现属常态：**只收当日有新版本/新事件/新讨论的；用户在别处提到的漏报项目从这个榜回补**
-   - **Agent Skills/MCP 生态新库**（同上 API，可选补充）：`https://api.github.com/search/repositories?q=topic:agent-skills+created:%3E{今天3天前}&sort=stars&order=desc&per_page=8`
-     skills.sh 没覆盖的新技能包/新仓库 2~3 个，记 ★
-   - **MCP 新 server**（同上 API）：`https://api.github.com/search/repositories?q=topic:mcp+created:%3E{今天3天前}&sort=stars&order=desc&per_page=8`
-     挑 MCP server/工具新库 **2~4 个**，记 ★，与 GitHub 新星/生态新库去重
+   - **热门 MCP 专类榜**（2026-12-08 加，脚本已内置）：`https://api.github.com/search/repositories?q=topic:mcp-server+created:%3E{30天前}&sort=stars&order=desc&per_page=10`
+     近 30 天新建的 MCP server 按 ★ 排序，挑 **2~4 个**；⚠️ 别用 `topic:mcp`（会被 n8n/dify 等大框架污染），认准 `topic:mcp-server`。条目信息已富化：★ · 语言 · 最近更新日期 · 描述
+   - **热门 Skills 专类榜**（2026-12-08 加，脚本已内置）：`https://api.github.com/search/repositories?q=topic:claude-skills+created:%3E{90天前}&sort=stars&order=desc&per_page=8`
+     近 90 天新建的 skills 仓库按 ★ 排序，与 skills.sh 榜互补（skills.sh 看安装量，这里看新热仓库），挑 **2~3 个**
+   - ⚠️ 2026-12-08 用户反馈「社区/热门 skill/MCP 项目都没有、信息不多」——「框架 · 开源」板块必须含：**热门 Skills ≥2 条（带 installs）、热门 MCP server ≥3 条（带 ★ 与用途）、GitHub 新星 ≥2 条**；GitHub/Skills/MCP 条目必须写 ★ 或安装量 + 语言/更新日期 + 解决什么问题
    - **OpenAI 官方生态**（2026-09-08 用户要求）：`https://api.github.com/search/repositories?q=org:openai&sort=updated&order=desc&per_page=8`
      OpenAI 官方 GitHub 组织最近更新的仓库（skills/MCP/agent 工具/开源项目，不限于新仓），挑 **1~3 个**记 ★
    - `https://mcp.so` — MCP 市场（能通则挑 1~2 个；404 或失败直接跳过）

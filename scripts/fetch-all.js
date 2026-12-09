@@ -121,6 +121,70 @@ function parseSkills(html) {
   return out.slice(0, 20);
 }
 
+// 百度热搜：HTML 内嵌 JSON 的 "word":"..." 字段（可能有 \uXXXX 转义）
+function parseBaiduHot(html) {
+  const out = [];
+  const re = /"word":"((?:[^"\\]|\\.)+)"/g;
+  let m;
+  while ((m = re.exec(html))) {
+    let t = m[1];
+    try { t = JSON.parse('"' + t + '"'); } catch (e) { /* keep raw */ }
+    t = clean(t);
+    if (t && t.length > 2) out.push({ title: t, link: 'https://top.baidu.com/board?tab=realtime', pub: '', desc: '百度热搜' });
+  }
+  return out.slice(0, 25);
+}
+
+// 今日头条热榜：JSON data[].Title
+function parseToutiaoHot(json) {
+  try {
+    const j = JSON.parse(json);
+    return (j.data || []).slice(0, 25).map(x => ({
+      title: clean(x.Title), link: (x.Url || '').split('?')[0] || 'https://www.toutiao.com/', pub: '', desc: '头条热榜',
+    }));
+  } catch { return []; }
+}
+
+// A股行情（东方财富，无鉴权）：三大指数 + AI 相关概念板块涨跌幅
+// 09:20 运行时 A 股未开盘，接口返回的是最近一个交易日的收盘快照
+const AI_SECTOR_RE = /AI|人工智能|算力|芯片|机器人|智能体|大模型|光模块|CPO|液冷|数据中心|半导体|存储/;
+async function eastJSON(url, tries = 3) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0', Accept: '*/*' } });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } catch (e) { last = e; await new Promise(s => setTimeout(s, 600 * (i + 1))); }
+  }
+  throw last;
+}
+async function fetchAStock() {
+  const items = [];
+  try {
+    const j = await eastJSON('https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=1.000001,0.399001,0.399006&fields=f2,f3,f4,f14');
+    const diff = (j.data && j.data.diff) || [];
+    if (diff.length) {
+      const line = diff.map(x => `${x.f14} ${x.f2}点（${x.f3 >= 0 ? '+' : ''}${x.f3}%）`).join('，');
+      items.push({ title: 'A股三大指数最近收盘行情', link: 'https://quote.eastmoney.com/zs000001.html', pub: '', desc: `${line}（数据为最近一个交易日收盘快照）` });
+    }
+  } catch (e) { console.error('A股 indices failed: ' + e.message); }
+  try {
+    const pages = [];
+    for (const pn of [1, 2, 3, 4, 5, 6]) {
+      try { pages.push(await eastJSON(`https://push2.eastmoney.com/api/qt/clist/get?pn=${pn}&pz=100&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:3&fields=f3,f12,f14`, 2)); } catch (e) { /* one page lost is fine */ }
+    }
+    const all = pages.flatMap(j => (j.data && j.data.diff) || []);
+    const ai = all.filter(x => AI_SECTOR_RE.test(x.f14 || '')).sort((a, b) => b.f3 - a.f3);
+    if (ai.length) {
+      const up = ai.slice(0, 5).map(x => `${x.f14} ${x.f3 >= 0 ? '+' : ''}${x.f3}%`);
+      const down = ai.slice(-3).reverse().map(x => `${x.f14} ${x.f3}%`);
+      items.push({ title: `A股AI概念板块表现（${ai.length}个AI/算力相关板块）`, link: 'https://quote.eastmoney.com/', pub: '', desc: `相对强势：${up.join('、')}；相对弱势：${down.join('、')}（最近交易日收盘）` });
+    }
+  } catch (e) { console.error('A股 sectors failed: ' + e.message); }
+  return items;
+}
+
 function parseAnthropic(html) {
   const out = [];
   const re = /<a[^>]+href="(\/news\/[a-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/g;
@@ -160,6 +224,10 @@ const SOURCES = [
   { name: 'GitHub 年度高星', url: `https://api.github.com/search/repositories?q=created:%3E${yearAgo}+stars:%3E20000&sort=stars&order=desc&per_page=15`, parse: parseGH, noDateFilter: true },
   { name: 'GitHub 热门 MCP', url: `https://api.github.com/search/repositories?q=topic:mcp-server+created:%3E${mcpFrom}&sort=stars&order=desc&per_page=10`, parse: parseGH, noDateFilter: true },
   { name: 'GitHub 热门 Skills', url: `https://api.github.com/search/repositories?q=topic:claude-skills+created:%3E${skillsFrom}&sort=stars&order=desc&per_page=8`, parse: parseGH, noDateFilter: true },
+  { name: '快科技', url: 'https://rss.mydrivers.com/rss.aspx?Tid=1', parse: parseRSS },
+  { name: '百度热搜', url: 'https://top.baidu.com/board?tab=realtime', parse: parseBaiduHot, noDateFilter: true },
+  { name: '头条热榜', url: 'https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc', parse: parseToutiaoHot, noDateFilter: true },
+  { name: 'A股行情', custom: fetchAStock },
   { name: 'GitHub org:openai', url: 'https://api.github.com/search/repositories?q=org:openai&sort=updated&order=desc&per_page=8', parse: parseGH },
 ];
 
@@ -168,6 +236,10 @@ async function run() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const start = Date.now();
   const results = await Promise.allSettled(SOURCES.map(async src => {
+    if (src.custom) {
+      const items = (await src.custom() || []).map(i => ({ ...i, d: null, keep: true }));
+      return { src: src.name, items };
+    }
     const text = await fetchText(src.url);
     const items = (src.parse(text) || []).map(i => {
       if (src.post) i = src.post(i);

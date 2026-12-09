@@ -62,7 +62,7 @@ ${common}`;
 
 const segB = `接续今日《AI 资讯日报》的【中段】JSON，键为 papers / new：
 - papers：7~8 条（技术方向 & 论文）
-- new：3~4 条（新品速递 / Show HN）
+- new：2~3 条（新品速递 / Show HN）
 **条数必须写满上限，不足视为未完成。**
 
 ${common}`;
@@ -70,7 +70,17 @@ ${common}`;
 const segC = `接续今日《AI 资讯日报》的【后段】JSON，键为 biz / cn / hn：
 - biz：3 条（公司 & 融资）
 - cn：3~4 条（国内动态）
-- hn：6~7 条（社区热议）
+- hn：5~6 条（社区热议）
+**条数必须写满上限，不足视为未完成。**
+
+${common}`;
+
+const segD = `接续今日《AI 资讯日报》的【产业与市场段】JSON，键为 hw / fin / soc：
+- hw：3~4 条（AI 硬件）：AI 芯片/GPU、AI 眼镜/耳机/终端、机器人硬件、智算中心/液冷、端侧设备、消费级 AI 硬件等新品与产业动态；优先用「快科技」「IT之家」候选
+- fin：3~4 条（AI 财经 & A股）：
+  ① 必须有 1 条 A股行情综述：用候选清单「A股行情」源里的三大指数点位/涨跌幅 + AI 概念板块强弱数据，写成「上一交易日收盘」回顾，并给一句大小盘/AI 板块情绪判断；
+  ② 其余 2~3 条收 AI 相关财经新闻：财报、IPO、融资并购、股价异动、机构观点（TechFundingNews/TechCrunch 等来源）
+- soc：2~3 条（社会热点）：从「百度热搜」「头条热榜」候选里挑与 AI/科技/产业政策/公共事件相关的热议话题；没有相关话题时宁可少写，不得拿纯娱乐八卦凑数
 **条数必须写满上限，不足视为未完成。**
 
 ${common}`;
@@ -188,6 +198,9 @@ const SECTIONS = [
   ['new', '### 新品速递（Show HN）'],
   ['biz', '## 🏢 公司 & 融资'],
   ['cn', '## 🇨🇳 国内动态'],
+  ['hw', '## 🖥️ AI 硬件'],
+  ['fin', '## 📈 AI 财经 · A股'],
+  ['soc', '## 🌐 社会热点'],
   ['hn', '## 💬 社区热议'],
 ];
 
@@ -199,7 +212,9 @@ const SECTIONS = [
   const b = parseJSON(await callWithRetry(auth, segB, 32000));
   console.error('generate: segment C (biz/cn/hn JSON)...');
   const c = parseJSON(await callWithRetry(auth, segC, 32000));
-  const data = { ...a, ...b, ...c };
+  console.error('generate: segment D (hw/fin/soc JSON)...');
+  const d = parseJSON(await callWithRetry(auth, segD, 32000));
+  const data = { ...a, ...b, ...c, ...d };
 
   // 跨分区去重：三段各自独立选题，同一事件可能被多个分区选中。
   // 判断条件 = 同一 URL 且标题 2-gram 相似度 >= 0.5（skills.sh/GitHub 列表页等
@@ -253,13 +268,13 @@ const SECTIONS = [
   md = md.replace(/\*生成时间 .*?\*/, `*生成时间 ${genTime} · 来源数 ${srcSet.size}（${[...srcSet].join('、')}）*`);
 
   if (md.includes('\uFFFD')) { console.error('generate: mojibake detected'); process.exit(1); }
-  // 门槛按"去重后"计：分段下限合计 46，跨分区去重通常再掉 3~6 条
-  if (total < 38) { console.error(`generate: too few items (${total}) — target 44~48, retry`); process.exit(1); }
+  // 门槛按"去重后"计：11 个分区下限合计 49，跨分区去重通常再掉 3~6 条
+  if (total < 42) { console.error(`generate: too few items (${total}) — target 48~54, retry`); process.exit(1); }
 
   if (process.argv.includes('--dry')) {
     console.log(md.slice(0, 2500));
     for (const [key] of SECTIONS) console.error(`[dry] ${key}: ${(data[key] || []).length}`);
-    console.error('[dry] oss: ' + (data.oss || []).map(it => it.title).join(' | '));
+    for (const k of ['oss', 'hw', 'fin', 'soc', 'cn']) console.error(`[dry] ${k}: ` + (data[k] || []).map(it => it.title).join(' | '));
     console.error(`[dry] ${total} items, ${md.length} chars`);
     return;
   }

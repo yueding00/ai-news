@@ -24,6 +24,9 @@ const SECTIONS = [
   ['new', /^### 新品速递/],
   ['biz', /^## 🏢/],
   ['cn', /^## 🇨🇳/],
+  ['hw', /^## 🖥/],
+  ['fin', /^## 📈/],
+  ['soc', /^## 🌐/],
   ['hn', /^## 💬/],
 ];
 
@@ -70,6 +73,12 @@ const oss = [...(items.oss || []).slice(0, 5), ...(items.papers || []).slice(0, 
 if (oss.length) {
   out.push('**🛠️ 开源 & 论文**');
   oss.forEach(it => out.push(line(it)));
+  out.push('');
+}
+const market = [...(items.fin || []).slice(0, 3), ...(items.hw || []).slice(0, 2), ...(items.soc || []).slice(0, 2)];
+if (market.length) {
+  out.push('**📈 A股 · 财经 · 硬件**');
+  market.forEach(it => out.push(line(it)));
   out.push('');
 }
 const misc = [...(items.biz || []).slice(0, 2), ...(items.cn || []).slice(0, 2), ...(items.hn || []).slice(0, 3)];

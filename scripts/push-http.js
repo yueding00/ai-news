@@ -33,15 +33,33 @@ async function postJSON(url, body) {
   const pushFile = path.join(ROOT, `${today}.push.md`);
   const htmlFile = path.join(ROOT, 'html', `${today}.html`);
 
-  // 1) markdown
+  // 1) markdown — 企业微信单条上限 4096 字节，超长时按行拆成多条发送（2026-12-09：
+  //    之前是静默截断到 3900 字节，推送版尾部约 1/4 被无声丢掉）
   if (fs.existsSync(pushFile)) {
-    let content = fs.readFileSync(pushFile, 'utf8');
-    while (Buffer.byteLength(content, 'utf8') > 3900) content = content.slice(0, Math.floor(content.length * 0.95));
-    await postJSON(webhook, { msgtype: 'markdown', markdown: { content } });
+    const content = fs.readFileSync(pushFile, 'utf8');
+    const LIMIT = 3800;
+    const parts = [];
+    let cur = '';
+    for (const ln of content.split('\n')) {
+      const next = cur ? cur + '\n' + ln : ln;
+      if (Buffer.byteLength(next, 'utf8') > LIMIT && cur) { parts.push(cur); cur = ln; }
+      else cur = next;
+      while (Buffer.byteLength(cur, 'utf8') > LIMIT) { // 单行超限（不应发生），硬切
+        let cut = cur.length;
+        while (Buffer.byteLength(cur.slice(0, cut), 'utf8') > LIMIT) cut--;
+        parts.push(cur.slice(0, cut));
+        cur = cur.slice(cut);
+      }
+    }
+    if (cur.trim()) parts.push(cur);
+    for (let i = 0; i < parts.length; i++) {
+      await postJSON(webhook, { msgtype: 'markdown', markdown: { content: parts[i] } });
+      if (i < parts.length - 1) await new Promise(r => setTimeout(r, 1200)); // 20 条/分钟限频
+    }
     const p2 = n => String(n).padStart(2, '0');
     const stamp = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())}:${p2(now.getSeconds())}`;
-    fs.appendFileSync(path.join(ROOT, 'push.log'), `===== ${stamp} push ok (markdown)\n`);
-    console.log('push-http: markdown ok');
+    fs.appendFileSync(path.join(ROOT, 'push.log'), `===== ${stamp} push ok (markdown, ${parts.length} part${parts.length > 1 ? 's' : ''})\n`);
+    console.log(`push-http: markdown ok (${parts.length} part${parts.length > 1 ? 's' : ''})`);
   } else {
     console.error('push-http: no push.md, skip markdown');
   }

@@ -39,6 +39,9 @@ const SECTIONS = [
   { key: 'new',    id: 'new',    cls: 's-new',   emoji: '✨', name: '新品速递' },
   { key: 'biz',    id: 'biz',    cls: 's-biz',   emoji: '🏢', name: '公司 & 融资' },
   { key: 'cn',     id: 'cn',     cls: 's-cn',    emoji: '🇨🇳', name: '国内动态' },
+  { key: 'hw',     id: 'hw',     cls: 's-model', emoji: '🖥️', name: 'AI 硬件' },
+  { key: 'fin',    id: 'fin',    cls: 's-biz',   emoji: '📈', name: 'AI 财经 · A股' },
+  { key: 'soc',    id: 'soc',    cls: 's-cn',    emoji: '🌐', name: '社会热点' },
   { key: 'hn',     id: 'hn',     cls: 's-hn',    emoji: '💬', name: '社区热议' },
 ];
 
@@ -50,6 +53,9 @@ function sectionKeyOf(heading) {
   if (heading.includes('新品')) return 'new';
   if (heading.includes('公司')) return 'biz';
   if (heading.includes('国内')) return 'cn';
+  if (heading.includes('硬件')) return 'hw';
+  if (heading.includes('财经') || heading.includes('A股') || heading.includes('股市')) return 'fin';
+  if (heading.includes('社会') || heading.includes('热点')) return 'soc';
   if (heading.includes('社区')) return 'hn';
   return null;
 }
